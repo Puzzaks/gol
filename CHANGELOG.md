@@ -1,3 +1,14 @@
+## Update 1.3.4 `FIX`
+#### Changes
+- Added OpenGraph and Twitter Card social link preview metadata and a generated `1200×630` preview banner (`web/og-preview.png`).
+- Added Google Tag Manager (`GTM-T4CRQQHH`) snippet to `web/index.html`.
+- Added a tappable URL preview pill inside the Share Sheet and truncation notice when large boards hit share caps.
+- Enabled pasting `gol.puzzak.page` share links directly into the Import dialog.
+#### Fixes
+- Upgraded `.rle` parser to handle multiline sequences, headerless RLE snippets, uppercase `B`/`O`, internal whitespace, and extra surrounding prose/comments.
+- Raised share-link span cap (`512` → `4096`) and QR length limit (`900` → `1200`), skipping bitset allocation on huge bounding boxes so wide custom creations encode reliably via `delta`/`rle`.
+- Fixed `_decodeBitset` off-by-one check at exactly `16384` cells and accepted root `https://gol.puzzak.page/?d=...` links.
+
 ## Update 1.3.3 `WEB`
 #### Changes
 - Generated Web favicon and PWA icons (`192px`, `512px`, and maskable variants) from the Android monochrome adaptive icon on `#009688`.

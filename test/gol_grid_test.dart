@@ -197,6 +197,43 @@ void main() {
       );
     });
 
+    test('RleCodec.decode handles multiline RLE with extra text and headerless snippets', () {
+      // Header + metadata + multiline body + trailing commentary
+      const String withExtraText = '''
+Here is a Gosper-style glider pattern copied from a website:
+#N Fancy Glider
+#C Discovered by Richard Guy
+#O Richard K. Guy
+x = 3, y = 3, rule = B3/S23
+b o \$
+2 b
+o \$ 3 O !
+Extra text after the bang should be ignored!
+''';
+      final DecodedPattern parsed = RleCodec.decode(withExtraText);
+      expect(parsed.name, 'Fancy Glider');
+      expect(parsed.rule, 'B3/S23');
+      expect(parsed.cells.length, 5);
+      expect(
+        parsed.cells.toSet(),
+        equals(<(int, int)>{(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)}),
+      );
+
+      // Headerless multiline RLE with leading/trailing prose
+      const String headerless = '''
+My cool pattern:
+bo\$2bo\$
+3o!
+Hope you enjoy!
+''';
+      final DecodedPattern parsedHeaderless = RleCodec.decode(headerless);
+      expect(parsedHeaderless.cells.length, 5);
+      expect(
+        parsedHeaderless.cells.toSet(),
+        equals(<(int, int)>{(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)}),
+      );
+    });
+
     test('rotateCellsCW and flipCellsHorizontal transform accurately', () {
       // L-tromino: (0,0), (0,1), (1,1) -> width 2, height 2
       const List<(int, int)> lShape = <(int, int)>[(0, 0), (0, 1), (1, 1)];

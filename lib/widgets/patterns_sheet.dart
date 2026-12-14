@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../engine/gol_engine.dart';
 import '../engine/gol_models.dart';
+import '../engine/gol_share_link.dart';
 import '../engine/rle_codec.dart';
 import 'app_toast.dart';
 import 'share_sheet.dart';
@@ -309,6 +310,18 @@ class _PatternsSheetContentState extends State<_PatternsSheetContent> {
     controller.dispose();
 
     if (rawRle == null || !context.mounted) return;
+    final SharedGolPayload? shared = GolShareLink.tryParse(rawRle);
+    if (shared != null && shared.cells.isNotEmpty) {
+      engine.saveCustomPattern(
+        name: (shared.name != null && shared.name!.trim().isNotEmpty)
+            ? shared.name!.trim()
+            : 'Imported Pattern',
+        cells: shared.cells,
+      );
+      setState(() => _filter = _PatternFilter.saved);
+      showAppToast(context, _trOr(engine, 'pattern_saved', 'Pattern saved'));
+      return;
+    }
     final DecodedPattern decoded = RleCodec.decode(rawRle);
     if (decoded.cells.isEmpty) {
       showAppToast(context, _trOr(engine, 'invalid_rle', 'Invalid RLE pattern'));

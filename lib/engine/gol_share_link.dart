@@ -61,9 +61,10 @@ class GolShareLink {
   static const String shareHost = 'gol.puzzak.page';
   static const String sharePath = '/v';
   static const String customScheme = 'gol';
-  static const int maxQrUrlLength = 900;
+  static const int maxQrUrlLength = 1200;
   static const int maxShareCells = 16384;
-  static const int maxShareSpan = 512;
+  static const int maxShareSpan = 4096;
+  static const int _maxBitsetArea = 512 * 512;
 
   static const int _maxNameBytes = 48;
   static const List<String> _modeNames = <String>['bitset', 'delta', 'rle'];
@@ -89,19 +90,22 @@ class GolShareLink {
     final int height = normalized.height;
     final List<int> indices = normalized.indices;
 
-    final Uint8List bitsetBody = _encodeBitset(indices, width, height);
+    final int area = width * height;
     final Uint8List deltaBody = _encodeDelta(indices);
     final Uint8List rleBody = _encodeRle(indices);
 
-    int bestMode = 0;
-    Uint8List bestBody = bitsetBody;
-    if (deltaBody.length < bestBody.length) {
-      bestMode = 1;
-      bestBody = deltaBody;
-    }
+    int bestMode = 1;
+    Uint8List bestBody = deltaBody;
     if (rleBody.length < bestBody.length) {
       bestMode = 2;
       bestBody = rleBody;
+    }
+    if (area <= _maxBitsetArea) {
+      final Uint8List bitsetBody = _encodeBitset(indices, width, height);
+      if (bitsetBody.length < bestBody.length) {
+        bestMode = 0;
+        bestBody = bitsetBody;
+      }
     }
 
     final BytesBuilder out = BytesBuilder(copy: false);
@@ -309,7 +313,11 @@ class GolShareLink {
     }
 
     if (scheme == 'https' || scheme == 'http') {
-      if (host == shareHost && (path == sharePath || path == '$sharePath/')) {
+      if (host == shareHost &&
+          (path.isEmpty ||
+              path == '/' ||
+              path == sharePath ||
+              path == '$sharePath/')) {
         return uri.queryParameters['d'];
       }
       if (host == 'puzzak.page' && (path == '/gol/v' || path == '/gol/v/')) {
@@ -425,8 +433,8 @@ class GolShareLink {
     final List<(int, int)> cells = <(int, int)>[];
     for (int idx = 0; idx < total; idx++) {
       if ((data[offset + (idx >> 3)] & (1 << (idx & 7))) != 0) {
-        if (cells.length >= maxShareCells) return null;
         cells.add((idx % width, idx ~/ width));
+        if (cells.length > maxShareCells) return null;
       }
     }
     return cells;

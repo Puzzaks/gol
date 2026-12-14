@@ -315,7 +315,73 @@ class _ShareGolSheetContentState extends State<_ShareGolSheetContent> {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 20),
+                if (result.truncated) ...<Widget>[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Board was capped to fit share limits (${GolShareLink.maxShareCells} cells / ${GolShareLink.maxShareSpan} span).',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.tertiary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Material(
+                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () async {
+                      await Clipboard.setData(ClipboardData(text: shareUrl));
+                      if (!context.mounted) return;
+                      showAppToast(
+                        context,
+                        _trOr(
+                          engine,
+                          'copied_link',
+                          'Link copied to clipboard',
+                        ),
+                      );
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.link_rounded,
+                              size: 18,
+                              color: scheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                shareUrl,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurface,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.copy_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Material(
                   color: scheme.surfaceContainerHigh,
                   shape: const StadiumBorder(),

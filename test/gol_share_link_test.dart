@@ -137,7 +137,9 @@ void main() {
       final String token = encoded.uri.queryParameters['d']!;
 
       final List<String> variants = <String>[
+        'https://gol.puzzak.page/?d=$token',
         'https://gol.puzzak.page/v?d=$token',
+        'https://gol.puzzak.page/v/?d=$token',
         'https://puzzak.page/gol/v?d=$token',
         'gol://v?d=$token',
         '?d=$token',
@@ -149,6 +151,35 @@ void main() {
         expect(parsed, isNotNull, reason: 'Failed to parse: $raw');
         expect(parsed!.cells, <(int, int)>[(0, 0), (2, 0), (1, 1)]);
       }
+    });
+
+    test('wide sparse custom creation (> 512 span) encodes and round-trips cleanly', () {
+      const List<(int, int)> wideCells = <(int, int)>[
+        (0, 0),
+        (1, 0),
+        (1200, 800),
+        (1201, 800),
+      ];
+      final GolShareEncodeResult encoded = GolShareLink.encodeCells(
+        wideCells,
+        name: 'Wide Custom',
+      );
+      expect(encoded.truncated, isFalse);
+      expect(encoded.width, 1202);
+      expect(encoded.height, 801);
+      final SharedGolPayload? decoded =
+          GolShareLink.tryParse(encoded.uri.toString());
+      expect(decoded, isNotNull);
+      expect(decoded!.cells.toSet(), wideCells.toSet());
+    });
+
+    test('real Puzzak shared link decodes cleanly', () {
+      const String realUrl =
+          'https://gol.puzzak.page/v?d=CgAGUHV6emFr-wFe6wEB-QEB-gEDxgEB-wEB-AEDoAYB-QEB-gEDFQG0AQFDAQEBtQEBQwKzAQOcBgE5Ab8BATkBwAEDNwMIAYsBAVMBGQGNAQFTARgDiQEDRwEJAwwB0QEBDQEBARkB0AEBAQEMAhcDwAEBDwIvAbgBAT8BAQG4AQM-AiABcQFeASgBcwFbAQEBDAEbA1YBGANcAgoBAQEHAWsBdQIOAggBRQEkA3IBAQEWA0QBFQFXAR4BDwFdAxQBPQEYAQEBGgEBARcCSAEgAzABDAEBARYCHAIHAQ4BAQEhAScBUgEBAQoCPAEBARABIAERAQQBDwMMAQsBOQIgAQsBHQIHASkDDgEDAQEBHQELAU8BDAEBAQkBAQEiAQEBGQEgAwICBwEVAwkDCgELARcBHgEBAQIBBwIKAiQCBwESARYBBgENAQEBEwELAQ4BAQEJAQEBFQEBARwCAwEBAT4BAQEMAQMDFAEBAQcBDQIHAQwBCwEFAQcCCgIOAQcCIgJAAgoBAQEMAQ4CBQMUAQEBCgMJAwUBAQEhAQEBcAIGAgoBAQEtAh4CDgETAnABAQEDAg4CBwEiAiQCCwEBARQCbwECAQEBFQEBASEBAQEkAQEBCgIVAQEBFAFeARYCGgIHASQBBwIKAg4BBwINAQEBjgEBAQEQASMBAQEJAQEBFQEBAQwCYQEmAgcBDgEBASMBCwEXAW8BAQElAQEBFwJMAWsCJwEUAk8BAQECAhABdgEaAQEBRwEHAgMBAQEPAQEBVwEaAQEBHAFHAQEBCgERAlYBAQEbAj4BHQEHAnYCWwEBAQoCDwEBAYUBAxcBFQMiAgsBAQEOAoYBARcBAQEVAScCCAETAmYCHAELAgoCBwEOASYBAQEbAQEBZAEBARgDDAEBAQMCDAEBAQoDKAEdAQcCVgIHARoBDgECAQEBDQIHAQQBHwEXAQUBEAEBAVQBAQEhARQBFAEBAQMBIAEBARUBAQEDAQEBDgEHAjQCEAIHAUwCJAIOAQcCBAIXAQEBMgEBAQMCCgEBAVECKgILAQEBDgIUATECAwECAQEBAwIHAVABAQEGASMBAQECAQcCDwEBAQ4BEwIhAQEBBwECAQEBWgEEAQEBIwEEAQEBFgEQAQEBDAIDAQEBFgIIAQ4BSwEUAgcBIAIgAQcCDQEBAQIBGAEBAWABAQEbAQEBQgEBARQBHQE0AywCHAIFAwkDJwMEAmgBKwIcAggBCwEpAQkCZgEpAQEBGwEBAQkBCwEpAQgBAQFJA0UBFAIHAQUDCQMSAhMDCgEHAhwCJgFZAQEBDwELARIBAQEUARIBAQEWAgMBAQEkAVwBDgELAQwDBAEHAgwBEwEEAxEBAQECAQcCQAJgAQ4BAQEkARMBDAEBAT4BAQFhAQ0BBwIeAR8BOgMFAVMDIQEBAQ8DZgEzAigBIQETAWcBGQIWAQEBJwE1AUgDNgEBAQ8CBwGoAQEvAgcBDgEBAa8BAS8BAQEYAdgBAgcB8AEBAQHwAQMHAaYBAkgBsAEBAQEWAjABMAN8ARgBAQELA1IBhAEDEAEPAVMBgwEBIQEsA6oBAU8BgAEDOwM4AYMBATsBvQEBPQHKAQP6AQH5AQE';
+      final SharedGolPayload? parsed = GolShareLink.tryParse(realUrl);
+      expect(parsed, isNotNull);
+      expect(parsed!.name, 'Puzzak');
+      expect(parsed.cells, isNotEmpty);
     });
 
     test('malformed, empty, and corrupted inputs return null safely', () {

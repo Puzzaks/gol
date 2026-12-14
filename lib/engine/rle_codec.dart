@@ -39,17 +39,25 @@ class RleCodec {
   const RleCodec._();
 
   static final RegExp _headerRegex = RegExp(
-    r'^\s*x\s*=\s*(\d+)\s*,\s*y\s*=\s*(\d+)(?:\s*,\s*rule\s*=\s*([^\r\n]+))?',
+    r'x\s*=\s*(\d+)\s*,\s*y\s*=\s*(\d+)(?:\s*,\s*rule\s*=\s*([^\r\n,]+))?',
     caseSensitive: false,
   );
+  static final RegExp _rleCharsOnlyRegex = RegExp(r'^[0-9bBoO$.!\s]+$');
+  static final RegExp _rleMarkerRegex = RegExp(r'(\$|\!|[0-9]+[bBoO])');
 
-  /// Decodes standard Conway RLE or plaintext `.cells` text into normalized
-  /// `(0, 0)`-based coordinates.
+  /// Decodes standard Conway RLE (with or without `x = ..., y = ...` header,
+  /// single-line or multiline, and tolerant of surrounding commentary/text) or
+  /// plaintext `.cells` text into normalized `(0, 0)`-based coordinates.
   static DecodedPattern decode(String text) {
-    final List<String> lines = text.split(RegExp(r'\r?\n'));
+    final String cleaned = text
+        .replaceFirst('\uFEFF', '')
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n');
+    final List<String> lines = cleaned.split('\n');
     String? name;
     String? rule;
     int headerLineIndex = -1;
+    String headerRemainder = '';
 
     for (int i = 0; i < lines.length; i++) {
       final String line = lines[i].trim();
@@ -72,7 +80,11 @@ class RleCodec {
         headerLineIndex = i;
         final String? rawRule = match.group(3)?.trim();
         if (rawRule != null && rawRule.isNotEmpty) {
-          rule = rawRule;
+          rule = rawRule.split(RegExp(r'\s+')).first;
+        }
+        final String afterMatch = line.substring(match.end).trim();
+        if (afterMatch.isNotEmpty && _rleCharsOnlyRegex.hasMatch(afterMatch)) {
+          headerRemainder = afterMatch;
         }
         break;
       }
@@ -80,9 +92,18 @@ class RleCodec {
 
     final List<(int, int)> rawCells = <(int, int)>[];
     if (headerLineIndex != -1) {
-      _parseRleBody(lines.sublist(headerLineIndex + 1), rawCells);
+      final List<String> bodyLines = <String>[
+        if (headerRemainder.isNotEmpty) headerRemainder,
+        ...lines.sublist(headerLineIndex + 1),
+      ];
+      _parseRleBody(bodyLines, rawCells);
     } else {
-      _parsePlainCells(lines, rawCells);
+      final List<String>? rleBlock = _extractHeaderlessRleBlock(lines);
+      if (rleBlock != null) {
+        _parseRleBody(rleBlock, rawCells);
+      } else {
+        _parsePlainCells(lines, rawCells);
+      }
     }
 
     final ({List<(int, int)> cells, int width, int height}) normalized =
@@ -95,6 +116,42 @@ class RleCodec {
       name: name,
       rule: rule,
     );
+  }
+
+  static List<String>? _extractHeaderlessRleBlock(List<String> lines) {
+    final List<String> block = <String>[];
+    bool inBlock = false;
+    bool hasMarker = false;
+
+    for (final String raw in lines) {
+      final String trimmed = raw.trim();
+      if (trimmed.isEmpty) {
+        continue;
+      }
+      if (trimmed.startsWith('#')) {
+        if (inBlock) continue;
+        continue;
+      }
+      final bool matchesRleChars = _rleCharsOnlyRegex.hasMatch(trimmed);
+      if (!inBlock) {
+        if (matchesRleChars && _rleMarkerRegex.hasMatch(trimmed)) {
+          inBlock = true;
+          hasMarker = true;
+          block.add(trimmed);
+          if (trimmed.contains('!')) break;
+        }
+      } else {
+        if (matchesRleChars) {
+          block.add(trimmed);
+          if (_rleMarkerRegex.hasMatch(trimmed)) hasMarker = true;
+          if (trimmed.contains('!')) break;
+        } else {
+          break;
+        }
+      }
+    }
+
+    return (hasMarker && block.isNotEmpty) ? block : null;
   }
 
   static void _parseRleBody(List<String> bodyLines, List<(int, int)> out) {
@@ -110,6 +167,8 @@ class RleCodec {
 
       for (int i = 0; i < trimmed.length; i++) {
         final int code = trimmed.codeUnitAt(i);
+        // Ignore internal whitespace inside multiline RLE sequences.
+        if (code == 32 || code == 9) continue;
         if (code >= 48 && code <= 57) {
           runCount = runCount * 10 + (code - 48);
           continue;
@@ -117,8 +176,8 @@ class RleCodec {
         final int count = runCount == 0 ? 1 : runCount;
         runCount = 0;
 
-        if (code == 98 || code == 46) {
-          // 'b' or '.' -> dead cells
+        if (code == 98 || code == 66 || code == 46) {
+          // 'b', 'B', or '.' -> dead cells
           x += count;
         } else if (code == 111 || code == 79 || code == 42) {
           // 'o', 'O', '*' -> live cells
